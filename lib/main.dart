@@ -203,6 +203,30 @@ class UserInfoScreen extends StatelessWidget {
     await FirebaseAuth.instance.signOut();
   }
 
+  Future<void> _subscribeTopic(BuildContext context) async {
+    await FirebaseMessaging.instance.subscribeToTopic('kelas');
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Berhasil Subscribe ke topic "kelas"'),
+          backgroundColor: Colors.green,
+        ),
+      );
+    }
+  }
+
+  Future<void> _unsubscribeTopic(BuildContext context) async {
+    await FirebaseMessaging.instance.unsubscribeFromTopic('kelas');
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Berhasil Unsubscribe dari topic "kelas"'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -248,10 +272,48 @@ class UserInfoScreen extends StatelessWidget {
                       const SizedBox(height: 8),
                       Text('Terakhir Login: ${user.metadata.lastSignInTime.toString()}'),
                       const SizedBox(height: 16),     // <-- BARU
-              const FcmTokenCard(),           
-
+                      const FcmTokenCard(),           
+                      const SizedBox(height: 16),
+                      const Divider(),
+                      const SizedBox(height: 8),
+                      const Text(
+                        'Topic "kelas":',
+                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                      ),
+                      const SizedBox(height: 4),
+                      const Text(
+                        'notifikasi untuk topic kelas.',
+                        style: TextStyle(fontSize: 13, color: Colors.grey),
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: ElevatedButton.icon(
+                              onPressed: () => _subscribeTopic(context),
+                              icon: const Icon(Icons.notifications_active),
+                              label: const Text('Subscribe'),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: Colors.green,
+                                foregroundColor: Colors.white,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: ElevatedButton.icon(
+                              onPressed: () => _unsubscribeTopic(context),
+                              icon: const Icon(Icons.notifications_off),
+                              label: const Text('Unsubscribe'),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: Colors.red,
+                                foregroundColor: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ],
-                    
                   ), // Column
                 ), // Padding
               ), // Card
