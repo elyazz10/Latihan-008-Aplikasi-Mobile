@@ -71,10 +71,24 @@ ditambahkan kondisi pengaman null check `if (data['image'] != null)` sebelum wid
 
 ---
 
+### 6. Pengerjaan Tugas 2 (Subscribe & Unsubscribe Topic "kelas")
+Menambahkan tombol **Subscribe** dan **Unsubscribe** untuk topic broadcast `"kelas"` pada Dashboard User:
+- **Subscribe Topic:** Saat tombol hijau ditekan, perangkat berlangganan ke topic `"kelas"` dan muncul notifikasi SnackBar hijau *"Berhasil Subscribe ke topic 'kelas'"*. Ketika ada notifikasi broadcast dikirim ke topic kelas, pesan akan diterima oleh HP.
+- **Unsubscribe Topic:** Saat tombol merah ditekan, perangkat berhenti berlangganan dari topic `"kelas"` dan muncul SnackBar merah *"Berhasil Unsubscribe dari topic 'kelas'"*. Setelah di-unsubscribe, pesan yang dikirim ke topic kelas terbukti tidak akan masuk lagi ke HP.
+
+<p align="center">
+  <img src="screenshots/topic_subscribe.jpg" width="300" alt="Subscribe Topic Kelas">
+  &nbsp;&nbsp;&nbsp;&nbsp;
+  <img src="screenshots/topic_unsubscribe.jpg" width="300" alt="Unsubscribe Topic Kelas">
+</p>
+
+---
+
 ## Ringkasan Fitur
 - **Firebase Auth:** Login email & password, Auth Gate otomatis (`StreamBuilder`), dan logout.
 - **Firebase Cloud Messaging:** Pengambilan token FCM, penerima notifikasi foreground/background/terminated, serta navigasi langsung ke halaman detail saat notif di-klik.
 - **Tugas 1:** Ikon detail berubah dinamis menjadi keranjang belanja jika menerima payload kategori promo.
+- **Tugas 2:** Tombol Subscribe dan Unsubscribe topic "kelas" di Dashboard lengkap dengan feedback SnackBar.
 - **Null Safety:** Proteksi rendering gambar agar halaman detail tidak crash saat data gambar null.
 
 ---
