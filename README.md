@@ -9,6 +9,13 @@
 
 ---
 
+## Akun Demo Pengujian
+Untuk mencoba login ke dalam aplikasi:
+- **Email:** `user@test.com`
+- **Password:** `usertest`
+
+---
+
 ## Alur Pengujian & Bukti Screenshot
 
 ### 1. Dashboard User & Pengambilan Token FCM
