@@ -4,6 +4,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:pertemuan_8/fcm_token_card.dart';
 import 'package:pertemuan_8/notification_service.dart';
+import 'package:pertemuan_8/screens/dashboard_screen.dart' hide FcmTokenCard;
 import 'firebase_options.dart';
 
 void main() async {
@@ -54,8 +55,13 @@ class AuthWrapper extends StatelessWidget {
         }
         // Jika terdapat data user (sudah login), tampilkan halaman info
         if (snapshot.hasData) {
-          return UserInfoScreen(user: snapshot.data!);
+          // [Materi 9] Dashboard baru yang terhubung ke backend API
+          return DashboardScreen(
+            key: ValueKey(snapshot.data!.uid), // ganti akun → layar baru
+            user: snapshot.data!,
+          );
         }
+
         // Jika tidak ada data user, tampilkan halaman login
         return const LoginScreen();
       },
