@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import 'package:pertemuan_8/api/api_config.dart';
 import 'package:pertemuan_8/models/app_notification.dart';
 import 'package:pertemuan_8/models/chat.dart';
+import 'package:pertemuan_8/models/run.dart';
 import 'package:pertemuan_8/models/user_profile.dart';
 
 
@@ -29,6 +30,14 @@ class ApiException implements Exception {
 /// Halaman (screen) TIDAK memanggil http langsung, cukup memanggil ApiService.
 class ApiService {
   ApiService._();
+
+  /// Client HTTP tetap agar koneksi TCP/TLS dipakai ulang (hemat handshake & lebih cepat).
+  static http.Client _client = http.Client();
+
+  static void _resetClient() {
+    _client.close();
+    _client = http.Client();
+  }
  
   // ================================================================
   //  BAGIAN 1 — "Mesin" request: header, kirim, baca JSON, cek error
@@ -47,6 +56,7 @@ class ApiService {
       'Authorization': 'Bearer $idToken',
       'Content-Type': 'application/json',
       'Accept': 'application/json',
+      'ngrok-skip-browser-warning': 'true',
     };
   }
  
@@ -61,24 +71,45 @@ class ApiService {
     final headers = await _headers();
     final encoded = body == null ? null : jsonEncode(body);
  
-    http.Response response;
-    try {
-      final Future<http.Response> request = switch (method) {
-        'GET' => http.get(url, headers: headers),
-        'POST' => http.post(url, headers: headers, body: encoded),
-        'PUT' => http.put(url, headers: headers, body: encoded),
-        'PATCH' => http.patch(url, headers: headers, body: encoded),
-        'DELETE' => http.delete(url, headers: headers, body: encoded),
-        _ => throw ArgumentError('Method tidak dikenal: $method'),
-      };
-      response = await request.timeout(ApiConfig.timeout);
-    } on TimeoutException {
-      throw ApiException('Server tidak merespons. Coba lagi nanti.');
-    } on http.ClientException catch (e) {
-      // Server mati, IP salah, beda jaringan WiFi, dsb.
-      throw ApiException(
-        'Tidak bisa terhubung ke server (${ApiConfig.baseUrl}).\n${e.message}',
-      );
+    late http.Response response;
+    for (var attempt = 0; attempt < 3; attempt++) {
+      try {
+        final Future<http.Response> request = switch (method) {
+          'GET' => _client.get(url, headers: headers),
+          'POST' => _client.post(url, headers: headers, body: encoded),
+          'PUT' => _client.put(url, headers: headers, body: encoded),
+          'PATCH' => _client.patch(url, headers: headers, body: encoded),
+          'DELETE' => _client.delete(url, headers: headers, body: encoded),
+          _ => throw ArgumentError('Method tidak dikenal: $method'),
+        };
+        response = await request.timeout(ApiConfig.timeout);
+        break;
+      } on TimeoutException {
+        if (attempt < 2) {
+          _resetClient();
+          await Future.delayed(const Duration(milliseconds: 400));
+          continue;
+        }
+        throw ApiException('Server tidak merespons. Coba lagi nanti.');
+      } on http.ClientException catch (e) {
+        if (attempt < 2) {
+          _resetClient();
+          await Future.delayed(const Duration(milliseconds: 400));
+          continue;
+        }
+        // Server mati, IP salah, beda jaringan WiFi, dsb.
+        throw ApiException(
+          'Tidak bisa terhubung ke server (${ApiConfig.baseUrl}).\n${e.message}',
+        );
+      } on Exception catch (e) {
+        // HandshakeException / SocketException sesaat (sering terjadi di tunnel ngrok)
+        if (attempt < 2) {
+          _resetClient();
+          await Future.delayed(const Duration(milliseconds: 400));
+          continue;
+        }
+        throw ApiException('Koneksi ke server terputus. Coba lagi.\n$e');
+      }
     }
  
     debugPrint('[API] $method $path → ${response.statusCode}');
@@ -236,6 +267,42 @@ class ApiService {
   /// PATCH /api/me/chats/{id}/read — semua pesan di chat ini sudah dibaca.
   static Future<void> markChatRead(int chatId) async {
     await _send('PATCH', '/me/chats/$chatId/read');
+  }
+
+  // ================================================================
+  //  BAGIAN 4 — [Materi 12] Pelacak lari
+  // ================================================================
+
+  /// POST /api/me/runs — simpan satu lari (ringkasan + semua titik GPS).
+  /// clientId yang sama boleh dikirim ulang: server tidak membuat data dobel.
+  static Future<RunSummary> saveRun(NewRun run) async {
+    final json = await _send('POST', '/me/runs', body: run.toJson());
+    return RunSummary.fromJson(json['data'] as Map<String, dynamic>);
+  }
+
+  /// GET /api/me/runs — riwayat lari saya + total.
+  ///   beforeId → halaman berikutnya (lari yang lebih lama)
+  static Future<RunHistoryPage> getRuns({int? beforeId, int limit = 20}) async {
+    final query = '?limit=$limit${beforeId != null ? '&before_id=$beforeId' : ''}';
+    final json = await _send('GET', '/me/runs$query');
+    return RunHistoryPage(
+      items: (json['data'] as List)
+          .map((item) => RunSummary.fromJson(item as Map<String, dynamic>))
+          .toList(),
+      hasMore: json['has_more'] as bool? ?? false,
+      totals: RunTotals.fromJson(json['summary'] as Map<String, dynamic>?),
+    );
+  }
+
+  /// GET /api/me/runs/{id} — detail + jalur lengkap.
+  static Future<RunDetail> getRun(int runId) async {
+    final json = await _send('GET', '/me/runs/$runId');
+    return RunDetail.fromJson(json['data'] as Map<String, dynamic>);
+  }
+
+  /// DELETE /api/me/runs/{id}
+  static Future<void> deleteRun(int runId) async {
+    await _send('DELETE', '/me/runs/$runId');
   }
 }
 
