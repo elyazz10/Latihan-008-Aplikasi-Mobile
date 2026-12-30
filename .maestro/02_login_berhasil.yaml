@@ -1,0 +1,39 @@
+# [UAS - Automation Test Maestro]
+# Feature  : Login (Firebase Auth + Backend Sync)
+# Use Case 2: Login berhasil menggunakan akun valid lalu masuk ke Dashboard (Positive Test)
+# Jalankan :
+#   maestro test -e MAESTRO_EMAIL=kcelyaz@test.com -e MAESTRO_PASSWORD=<password> .maestro/02_login_berhasil.yaml
+
+appId: com.example.pertemuan_8
+---
+- launchApp:
+    clearState: true
+    permissions:
+      all: allow
+
+- extendedWaitUntil:
+    visible: "Selamat Datang"
+    timeout: 10000
+
+- tapOn: "Email"
+- inputText: "${MAESTRO_EMAIL}"
+
+- tapOn: "Password"
+- inputText: "${MAESTRO_PASSWORD}"
+
+- tapOn:
+    text: "Login"
+    below: "Selamat Datang"
+
+# Pastikan berhasil login ke Firebase & sinkron dengan Backend API hingga tampil Dashboard
+- extendedWaitUntil:
+    visible: "Dashboard"
+    timeout: 15000
+
+- extendedWaitUntil:
+    visible: "Statistik"
+    timeout: 15000
+
+- assertVisible: ".*Halo,.*"
+- assertVisible: ".*Lari.*"
+- assertVisible: "Riwayat"

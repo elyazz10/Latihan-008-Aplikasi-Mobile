@@ -1,0 +1,32 @@
+# [UAS - Automation Test Maestro]
+# Feature  : Login (Firebase Auth)
+# Use Case 1: Login gagal menggunakan email/password yang salah (Negative Test)
+# Jalankan : maestro test .maestro/01_login_gagal.yaml
+
+appId: com.example.pertemuan_8
+---
+- launchApp:
+    clearState: true
+    permissions:
+      all: allow
+
+- extendedWaitUntil:
+    visible: "Selamat Datang"
+    timeout: 10000
+
+- tapOn: "Email"
+- inputText: "akuntidakada@test.com"
+
+- tapOn: "Password"
+- inputText: "passwordsalah123"
+
+- tapOn:
+    text: "Login"
+    below: "Selamat Datang"
+
+# Pastikan pesan error dari Firebase Auth muncul dan tetap di halaman Login
+- extendedWaitUntil:
+    visible: ".*(credential|incorrect|malformed|expired|invalid|kesalahan).*"
+    timeout: 12000
+
+- assertVisible: "Selamat Datang"
