@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:pertemuan_8/api/api_config.dart';
 import 'package:pertemuan_8/models/app_notification.dart';
+import 'package:pertemuan_8/models/call.dart';
 import 'package:pertemuan_8/models/chat.dart';
 import 'package:pertemuan_8/models/run.dart';
 import 'package:pertemuan_8/models/user_profile.dart';
@@ -303,6 +304,50 @@ class ApiService {
   /// DELETE /api/me/runs/{id}
   static Future<void> deleteRun(int runId) async {
     await _send('DELETE', '/me/runs/$runId');
+  }
+
+  // ================================================================
+  //  BAGIAN 5 — [UAS - feature(video-call)] Voice & Video Call In-App
+  // ================================================================
+
+  /// POST /api/me/chats/{id}/call — mulai panggilan voice / video + push FCM ke lawan.
+  static Future<CallSession> startCall(int chatId, {String callType = 'video'}) async {
+    final json = await _send('POST', '/me/chats/$chatId/call', body: {
+      'call_type': callType,
+    });
+    return CallSession.fromJson(json['data'] as Map<String, dynamic>);
+  }
+
+  /// GET /api/me/calls/incoming — cek panggilan masuk (cadangan jika push FCM telat).
+  static Future<CallSession?> getIncomingCall() async {
+    final json = await _send('GET', '/me/calls/incoming');
+    final data = json['data'];
+    if (data == null) return null;
+    return CallSession.fromJson(data as Map<String, dynamic>);
+  }
+
+  /// GET /api/me/calls/{id} — ambil status terbaru panggilan.
+  static Future<CallSession> getCall(int callId) async {
+    final json = await _send('GET', '/me/calls/$callId');
+    return CallSession.fromJson(json['data'] as Map<String, dynamic>);
+  }
+
+  /// PATCH /api/me/calls/{id}/answer — terima panggilan masuk.
+  static Future<CallSession> answerCall(int callId) async {
+    final json = await _send('PATCH', '/me/calls/$callId/answer');
+    return CallSession.fromJson(json['data'] as Map<String, dynamic>);
+  }
+
+  /// PATCH /api/me/calls/{id}/reject — tolak panggilan masuk.
+  static Future<CallSession> rejectCall(int callId) async {
+    final json = await _send('PATCH', '/me/calls/$callId/reject');
+    return CallSession.fromJson(json['data'] as Map<String, dynamic>);
+  }
+
+  /// PATCH /api/me/calls/{id}/end — akhiri / batalkan panggilan.
+  static Future<CallSession> endCall(int callId) async {
+    final json = await _send('PATCH', '/me/calls/$callId/end');
+    return CallSession.fromJson(json['data'] as Map<String, dynamic>);
   }
 }
 

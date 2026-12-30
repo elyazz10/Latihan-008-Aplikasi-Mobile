@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:pertemuan_8/api/api_service.dart';
 import 'package:pertemuan_8/models/chat.dart';
 import 'package:pertemuan_8/notification_service.dart';
+import 'package:pertemuan_8/screens/call_screen.dart';
 import 'package:pertemuan_8/utils/chat_format.dart';
 import 'package:pertemuan_8/widgets/chat_background.dart';
 import 'package:pertemuan_8/widgets/chat_widgets.dart';
@@ -56,6 +57,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> with WidgetsBindingObse
   String? _error;
   bool _fetching = false;
   bool _loadingOlder = false;
+  bool _startingCall = false;
 
   Timer? _pollTimer;
   StreamSubscription? _pushSub;
@@ -277,10 +279,37 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> with WidgetsBindingObse
     _deliver(again);
   }
 
-  // ------------------------------------------------------------ KONTAK
+  // ------------------------------------------------------------ KONTAK & CALL
 
-  /// Buka aplikasi Telepon dengan nomor lawan bicara (tidak langsung menelepon).
-  Future<void> _call() async {
+  /// [UAS - feature(video-call)] Mulai Voice / Video Call langsung di dalam aplikasi.
+  Future<void> _startInAppCall(String callType) async {
+    if (_startingCall) return;
+    setState(() => _startingCall = true);
+    try {
+      final call = await ApiService.startCall(widget.chatId, callType: callType);
+      if (!mounted) return;
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => CallScreen(
+            call: call,
+            isCaller: true,
+            peerName: widget.title,
+            avatarSeed: widget.avatarSeed,
+          ),
+        ),
+      );
+      // Muat ulang pesan agar riwayat panggilan terbaru langsung muncul di chat
+      _fetchNew();
+    } on ApiException catch (e) {
+      _snack(e.message);
+    } finally {
+      if (mounted) setState(() => _startingCall = false);
+    }
+  }
+
+  /// Buka aplikasi Telepon bawaan HP (dari lembar Info Kontak).
+  Future<void> _callExternal() async {
     final phone = _peer?.phone;
     if (phone == null || phone.isEmpty) {
       _snack('Nomor HP ${widget.title} belum diisi di profilnya');
@@ -318,7 +347,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> with WidgetsBindingObse
               ListTile(
                 leading: const Icon(Icons.phone_outlined),
                 title: Text(p.phone ?? 'Nomor HP belum diisi'),
-                onTap: p.phone == null ? null : _call,
+                onTap: p.phone == null ? null : _callExternal,
               ),
             ],
             const SizedBox(height: 8),
@@ -370,7 +399,16 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> with WidgetsBindingObse
           ),
         ),
         actions: [
-          IconButton(tooltip: 'Telepon', icon: const Icon(Icons.call), onPressed: _call),
+          IconButton(
+            tooltip: 'Video Call',
+            icon: const Icon(Icons.videocam),
+            onPressed: _startingCall ? null : () => _startInAppCall('video'),
+          ),
+          IconButton(
+            tooltip: 'Voice Call',
+            icon: const Icon(Icons.call),
+            onPressed: _startingCall ? null : () => _startInAppCall('voice'),
+          ),
           PopupMenuButton<String>(
             onSelected: (value) => value == 'info' ? _showContact() : _loadInitial(),
             itemBuilder: (_) => const [

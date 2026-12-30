@@ -10,8 +10,11 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import 'package:pertemuan_8/api/api_service.dart';
 import 'package:pertemuan_8/firebase_options.dart';
+import 'package:pertemuan_8/models/call.dart';
 import 'package:pertemuan_8/notification_detail_screen.dart';
+import 'package:pertemuan_8/screens/call_screen.dart';
 import 'package:pertemuan_8/screens/chat_room_screen.dart';
+import 'package:pertemuan_8/screens/incoming_call_screen.dart';
  
 /// Kunci global Navigator, supaya kita bisa pindah halaman
 /// dari luar widget (misalnya saat notifikasi di-klik).
@@ -145,8 +148,20 @@ class NotificationService {
   static Future<void> _showForegroundNotification(RemoteMessage message) async {
     debugPrint('[FCM] Pesan FOREGROUND: ${message.notification?.title}');
     _foregroundController.add(message); // [Materi 9]
+
+    // [UAS - feature(video-call)] Panggilan masuk saat aplikasi dibuka →
+    // langsung tampilkan layar Panggilan Masuk (Terima / Tolak).
+    if (message.data['type'] == 'call_incoming') {
+      try {
+        openIncomingCall(CallSession.fromPushData(message.data));
+      } catch (e) {
+        debugPrint('[CALL] Gagal parsing push panggilan masuk: $e');
+      }
+      return;
+    }
+
     final notification = message.notification;
-    if (notification == null) return; // contoh: chat_read (data-only)
+    if (notification == null) return; // contoh: chat_read / call_status (data-only)
 
     // [Materi 10] Pesan dari chat yang SEDANG DIBUKA → tidak perlu pop-up,
     // ruang chat sudah memperbarui dirinya lewat stream di atas.
@@ -183,9 +198,42 @@ class NotificationService {
     };
   }
  
+  /// [UAS - feature(video-call)] Buka layar Panggilan Masuk jika belum sedang tampil.
+  static void openIncomingCall(CallSession call) {
+    if (CallScreen.activeCallId == call.id ||
+        IncomingCallScreen.activeIncomingCallId == call.id) {
+      return;
+    }
+    void push() {
+      if (CallScreen.activeCallId == call.id ||
+          IncomingCallScreen.activeIncomingCallId == call.id) {
+        return;
+      }
+      navigatorKey.currentState?.push(
+        MaterialPageRoute(builder: (_) => IncomingCallScreen(call: call)),
+      );
+    }
+
+    if (navigatorKey.currentState != null) {
+      push();
+    } else {
+      WidgetsBinding.instance.addPostFrameCallback((_) => push());
+    }
+  }
+
   /// Buka halaman detail notifikasi.
   /// [Materi 10] Notifikasi chat (type = "chat") membuka RUANG CHAT.
+  /// [UAS] Notifikasi panggilan (type = "call_incoming") membuka LAYAR PANGGILAN MASUK.
   static void _openDetail(Map<String, dynamic> data) {
+    if (data['type'] == 'call_incoming') {
+      try {
+        openIncomingCall(CallSession.fromPushData(data));
+      } catch (e) {
+        debugPrint('[CALL] Gagal membuka panggilan masuk: $e');
+      }
+      return;
+    }
+
     void push() {
       final Widget page;
       if (data['type'] == 'chat') {

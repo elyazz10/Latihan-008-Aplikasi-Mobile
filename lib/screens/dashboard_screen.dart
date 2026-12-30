@@ -40,13 +40,16 @@ class DashboardScreen extends StatefulWidget {
   State<DashboardScreen> createState() => _DashboardScreenState();
 }
 
-class _DashboardScreenState extends State<DashboardScreen> {
+class _DashboardScreenState extends State<DashboardScreen>
+    with WidgetsBindingObserver {
   late Future<UserProfile> _profileFuture;
   NotificationPage? _notifs; // notifikasi terbaru + unreadCount
   ChatList? _chats; // [Materi 10] daftar chat + totalUnread
   RunTotals? _runTotals; // [Materi 12] total lari untuk kartu Lari
   StreamSubscription? _messageSub;
   Timer? _refreshTimer;
+  Timer? _callPollTimer; // [UAS] cadangan cek panggilan masuk tiap 8 detik
+  bool _appActive = true;
 
   int get _unread => _notifs?.unreadCount ?? 0;
   int get _chatUnread => _chats?.totalUnread ?? 0;
@@ -54,18 +57,41 @@ class _DashboardScreenState extends State<DashboardScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _profileFuture = _syncWithBackend();
     // Ada notifikasi masuk saat aplikasi dibuka → perbarui badge
     _messageSub = NotificationService.onForegroundMessage.listen((_) => _loadUnread());
     // [Materi 10] Segarkan ringkasan setiap 30 detik (sekaligus menjaga status "Online")
     _refreshTimer = Timer.periodic(const Duration(seconds: 30), (_) => _loadUnread());
+    // [UAS] Cadangan cek panggilan masuk tiap 8 detik (jika push FCM telat/tidak masuk)
+    _callPollTimer = Timer.periodic(const Duration(seconds: 8), (_) => _checkIncomingCall());
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _messageSub?.cancel();
     _refreshTimer?.cancel();
+    _callPollTimer?.cancel();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _appActive = state == AppLifecycleState.resumed;
+    if (_appActive) _checkIncomingCall();
+  }
+
+  Future<void> _checkIncomingCall() async {
+    if (!_appActive || !mounted) return;
+    try {
+      final incoming = await ApiService.getIncomingCall();
+      if (incoming != null && mounted) {
+        NotificationService.openIncomingCall(incoming);
+      }
+    } on ApiException catch (_) {
+      // Abaikan diam-diam agar tidak mengganggu tampilan saat offline
+    }
   }
 
   Future<UserProfile> _syncWithBackend() async {
