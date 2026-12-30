@@ -19,6 +19,20 @@ subprojects {
     project.evaluationDependsOn(":app")
 }
 
+// [UAS - feature(video-call)] Pastikan plugin library (misal agora_rtc_engine)
+// memakai compileSdk minimal 37 agar cocok dengan AndroidX terbaru.
+subprojects {
+    plugins.withId("com.android.library") {
+        extensions.configure<com.android.build.api.variant.LibraryAndroidComponentsExtension>("androidComponents") {
+            finalizeDsl { extension ->
+                if ((extension.compileSdk ?: 0) < 36) {
+                    extension.compileSdk = 37
+                }
+            }
+        }
+    }
+}
+
 tasks.register<Delete>("clean") {
     delete(rootProject.layout.buildDirectory)
 }
